@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Travel Agency Dashboard</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; }
+        input, button { padding: 5px; }
+        #result, #dataTable { margin-top: 20px; border: 1px solid #ccc; padding: 10px; }
+        button { background: #4CAF50; color: white; border: none; cursor: pointer; }
+        button:hover { background: #45a049; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background: #f2f2f2; }
+        .hidden { display: none; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <h2>Travel Agency Dashboard</h2>
+
+    <!-- Agency Registration Form -->
+    <div class="form-group">
+        <h3>Agency Registration</h3>
+        <label for="agencyName">Name:</label><input type="text" id="agencyName">
+        <label for="agencyEmail">Email:</label><input type="email" id="agencyEmail">
+        <label for="agencyPassword">Password:</label><input type="password" id="agencyPassword">
+        <label for="agencyAddress">Address:</label><input type="text" id="agencyAddress">
+        <button onclick="registerAgency()">Register</button>
+    </div>
+
+    <!-- Agency Login Form -->
+    <div class="form-group">
+        <h3>Agency Login</h3>
+        <label for="loginEmail">Email:</label><input type="email" id="loginEmail">
+        <label for="loginPassword">Password:</label><input type="password" id="loginPassword">
+        <button onclick="loginAgency()">Login</button>
+    </div>
+
+    <!-- Add Travels Form (Requires Login) -->
+    <div class="form-group" id="travelForm" style="display:none;">
+        <h3>Add Travels</h3>
+        <label for="travelDestination">Destination:</label><input type="text" id="travelDestination">
+        <label for="travelDate">Date:</label><input type="date" id="travelDate">
+        <label for="travelSeats">Seats:</label><input type="number" id="travelSeats">
+        <label for="travelPrice">Price:</label><input type="number" id="travelPrice">
+        <button onclick="addTravels()">Add</button>
+        <div id="travelError" class="error hidden">Please login to add travels.</div>
+    </div>
+
+    <!-- User Registration Form -->
+    <div class="form-group">
+        <h3>User Registration</h3>
+        <label for="userName">Name:</label><input type="text" id="userName">
+        <label for="userEmail">Email:</label><input type="email" id="userEmail">
+        <label for="userPassword">Password:</label><input type="password" id="userPassword">
+        <button onclick="registerUser()">Register</button>
+    </div>
+
+    <!-- User Login Form -->
+    <div class="form-group">
+        <h3>User Login</h3>
+        <label for="userLoginEmail">Email:</label><input type="email" id="userLoginEmail">
+        <label for="userLoginPassword">Password:</label><input type="password" id="userLoginPassword">
+        <button onclick="loginUser()">Login</button>
+    </div>
+
+    <!-- Booking Form (Requires User Login) -->
+    <div class="form-group" id="bookingForm" style="display:none;">
+        <h3>Book Travel</h3>
+        <label for="bookingAgencyId">Agency ID:</label><input type="text" id="bookingAgencyId">
+        <label for="bookingTravelId">Travel ID:</label><input type="text" id="bookingTravelId">
+        <label for="bookingSeats">Seats:</label><input type="number" id="bookingSeats">
+        <button onclick="bookTravel()">Book</button>
+        <div id="bookingError" class="error hidden">Please login as a user to book.</div>
+    </div>
+
+    <!-- View Data Buttons -->
+    <div class="form-group">
+        <button onclick="getAgencies()">Show Agencies</button>
+        <button onclick="getUsers()">Show Users</button>
+        <button onclick="getBookings()">Show Bookings</button>
+    </div>
+
+    <!-- Display Result and Data Table -->
+    <div id="result"></div>
+    <div id="dataTable"></div>
+
+    <script>
+        const apiUrl = 'http://localhost:5000'; // Local testing URL, update to your EC2 IP for deployment
+        let agencyToken = localStorage.getItem('agencyToken');
+        let userToken = localStorage.getItem('userToken');
+
+        // Show forms if tokens exist
+        if (agencyToken) document.getElementById('travelForm').style.display = 'block';
+        if (userToken) document.getElementById('bookingForm').style.display = 'block';
+
+        async function registerAgency() {
+            const name = document.getElementById('agencyName').value;
+            const email = document.getElementById('agencyEmail').value;
+            const password = document.getElementById('agencyPassword').value;
+            const address = document.getElementById('agencyAddress').value;
+
+            const response = await fetch(`${apiUrl}/api/agency/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email, password, address })
+            });
+            const data = await response.json();
+            document.getElementById('result').innerText = JSON.stringify(data, null, 2);
+        }
+
+        async function loginAgency() {
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+
+            const response = await fetch(`${apiUrl}/api/agency/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password })
+            });
+            const data = await response.json();
+            document.getElementById('result').innerText = JSON.stringify(data, null, 2);
+            if (data.token) {
+                agencyToken = data.token;
+                localStorage.setItem('agencyToken', agencyToken);
+                document.getElementById('travelForm').style.display = 'block';
+                document.getElementById('travelError').classList.add('hidden');
+            }
+        }
+
+        async function addTravels() {
+            if (!agencyToken) {
+                document.getElementById('travelError').classList.remove('hidden');
+                return;
+            }
+
+            const destination = document.getElementById('travelDestination').value;
+            const date = document.getElementById('travelDate').value;
+            const seats = document.getElementById('travelSeats').value;
+            const price = document.getElementById('travelPrice').value;
+
+            const response = await fetch(`${apiUrl}/api/agency/travels`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${agencyToken}`
+                },
+                body: JSON.stringify({ travels: [{ destination, date, seats: parseInt(seats), price: parseInt(price) }] })
+            });
+            const data = await response.json();
+            document.getElementById('result').innerText = JSON.stringify(data, null, 2);
+        }
+
+        async function registerUser() {
+            const name = document.getElementById('userName').value;
+            const email = document.getElementById('userEmail').value;
+            const password = document.getElementById('userPassword').value;
+
+            const response = await fetch(`${apiUrl}/api/user/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email, password })
+            });
+            const data = await response.json();
+            document.getElementById('result').innerText = JSON.stringify(data, null, 2);
+        }
+
+        async function loginUser() {
+            const email = document.getElementById('userLoginEmail').value;
+            const password = document.getElementById('userLoginPassword').value;
+
+            const response = await fetch(`${apiUrl}/api/user/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password })
+            });
+            const data = await response.json();
+            document.getElementById('result').innerText = JSON.stringify(data, null, 2);
+            if (data.token) {
+                userToken = data.token;
+                localStorage.setItem('userToken', userToken);
+                document.getElementById('bookingForm').style.display = 'block';
+                document.getElementById('bookingError').classList.add('hidden');
+            }
+        }
+
+        async function bookTravel() {
+            if (!userToken) {
+                document.getElementById('bookingError').classList.remove('hidden');
+                return;
+            }
+
+            const agencyId = document.getElementById('bookingAgencyId').value;
+            const travelId = document.getElementById('bookingTravelId').value;
+            const seats = document.getElementById('bookingSeats').value;
+
+            const response = await fetch(`${apiUrl}/api/booking`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${userToken}`
+                },
+                body: JSON.stringify({ agencyId, travelId, seats: parseInt(seats) })
+            });
+            const data = await response.json();
+            document.getElementById('result').innerText = JSON.stringify(data, null, 2);
+        }
+
+        async function getAgencies() {
+            const response = await fetch(`${apiUrl}/api/agency`);
+            const data = await response.json();
+            displayData(data, 'Agencies');
+        }
+
+        async function getUsers() {
+            const response = await fetch(`${apiUrl}/api/user`);
+            const data = await response.json();
+            displayData(data, 'Users');
+        }
+
+        async function getBookings() {
+            const response = await fetch(`${apiUrl}/api/booking`);
+            const data = await response.json();
+            displayData(data, 'Bookings');
+        }
+
+        function displayData(data, title) {
+            let html = `<h3>${title}</h3><table><tr>`;
+            if (Array.isArray(data) && data.length > 0) {
+                Object.keys(data[0]).forEach(key => html += `<th>${key}</th>`);
+                html += '</tr>';
+                data.forEach(item => {
+                    html += '<tr>';
+                    Object.values(item).forEach(value => html += `<td>${value}</td>`);
+                    html += '</tr>';
+                });
+            } else {
+                html += `<td colspan="2">No ${title.toLowerCase()} found</td></tr>`;
+            }
+            html += '</table>';
+            document.getElementById('dataTable').innerHTML = html;
+        }
+    </script>
+</body>
+</html>
